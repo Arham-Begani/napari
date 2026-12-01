@@ -1474,7 +1474,7 @@ class ViewerModel(KeymapProvider, MousemapProviderPydantic, EventedModel):
 
             return layer
 
-        if rgb is True:
+        if rgb is True and data is not None:
             data, channel_axis = _prepare_rgb_channels(data, channel_axis)
         layerdata_list = split_channels(data, channel_axis, **kwargs)  # pyrefly: ignore [bad-argument-type]
 

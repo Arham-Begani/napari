@@ -67,7 +67,7 @@ class _CoordMetadata(NamedTuple):
     unit: str | None
 
 
-def _check_xarray(data: ArrayLike) -> _XarrayProps:
+def _check_xarray(data: object) -> _XarrayProps:
     """Check what xarray properties *data* exposes.
 
     Returns a named tuple with ``has_dims`` (True for Variable / DataArray)
