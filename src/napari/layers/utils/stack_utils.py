@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import itertools
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pint
 
 from napari.layers import Image
 from napari.layers.image._image_utils import guess_multiscale
+from napari.utils._xarray_utils import _check_xarray
 from napari.utils.colormaps import CMYBGR, MAGENTA_GREEN, Colormap
 from napari.utils.misc import ensure_iterable, ensure_sequence_of_iterables
 
@@ -16,6 +17,41 @@ if TYPE_CHECKING:
     from napari.types import FullLayerData
 
 logger = logging.getLogger(__name__)
+
+
+def _zarr_to_dask(array: Any) -> Any:
+    # zarr arrays cannot be sliced or transposed lazily, so wrap them with
+    # dask to avoid loading them into memory
+    if hasattr(array, '__module__') and array.__module__.startswith('zarr'):
+        import dask.array as da
+
+        logger.info(
+            'zarr array cannot be sliced lazily, converted to dask array.'
+        )
+        return da.from_zarr(array)
+    return array
+
+
+def move_axis_last(data: Any, axis: int) -> Any:
+    """Move ``axis`` of an array, or of each level of a multiscale list, last.
+
+    Parameters
+    ----------
+    data : array or list of array
+        A single array, or the levels of a multiscale image.
+    axis : int
+        The axis to move to the end.
+
+    Returns
+    -------
+    array or list of array
+        The transposed array(s). Xarray dimension names are kept.
+    """
+    if isinstance(data, (list, tuple)):
+        return [move_axis_last(level, axis) for level in data]
+    if _check_xarray(data).has_dims:
+        return data.transpose(..., data.dims[axis])
+    return np.moveaxis(_zarr_to_dask(data), axis, -1)
 
 
 def slice_from_axis(array, *, axis, element):
@@ -38,16 +74,7 @@ def slice_from_axis(array, *, axis, element):
     sliced : NumPy or other array
         The sliced output array, which has one less dimension than the input.
     """
-    # Check if array is a zarr array and wrap it with dask
-    # to keep lazy behavior and avoid loading into memory
-    if hasattr(array, '__module__') and array.__module__.startswith('zarr'):
-        import dask.array as da
-
-        array = da.from_zarr(array)
-        logger.info(
-            'zarr array cannot be sliced lazily, converted to dask array.'
-        )
-
+    array = _zarr_to_dask(array)
     slices = [slice(None) for i in range(array.ndim)]
     slices[axis] = element
     return array[tuple(slices)]

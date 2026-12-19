@@ -2,6 +2,7 @@ import dask.array as da
 import numpy as np
 import pytest
 import xarray as xr
+import zarr
 
 from napari.components import ViewerModel
 from napari.utils.colormaps import (
@@ -218,6 +219,62 @@ def test_multichannel_dask_array():
     for i in range(data.shape[0]):
         assert viewer.layers[i].data.shape == data.shape[1:]
         assert isinstance(viewer.layers[i].data, type(data))
+
+
+@pytest.mark.parametrize(('channels', 'axis'), [(3, 0), (4, -2), (3, -1)])
+def test_rgb_axis(channels, axis):
+    rgb = np.arange(10 * 12 * channels, dtype=np.uint8).reshape(
+        10, 12, channels
+    )
+    viewer = ViewerModel()
+
+    layer = viewer.add_image(np.moveaxis(rgb, -1, axis), rgb_axis=axis)
+
+    assert list(viewer.layers) == [layer]
+    assert layer.rgb
+    assert layer.ndim == 2
+    np.testing.assert_array_equal(layer.data, rgb)
+
+
+@pytest.mark.parametrize('array_type', ['dask', 'zarr'])
+def test_rgb_axis_multiscale(array_type):
+    levels = [
+        np.arange(3 * y * x, dtype=np.uint8).reshape(3, y, x)
+        for y, x in [(20, 24), (10, 12)]
+    ]
+    array = da.from_array if array_type == 'dask' else zarr.array
+
+    layer = ViewerModel().add_image(
+        [array(level, chunks=(3, 5, 6)) for level in levels], rgb_axis=0
+    )
+
+    assert layer.rgb
+    assert layer.multiscale
+    for result, original in zip(layer.data, levels, strict=True):
+        assert isinstance(result, da.Array)
+        np.testing.assert_array_equal(result, original.transpose(1, 2, 0))
+
+
+def test_rgb_axis_xarray():
+    data = xr.DataArray(da.zeros((2, 3, 10, 12)), dims=('t', 'c', 'y', 'x'))
+
+    layer = ViewerModel().add_image(data, rgb_axis=1)
+
+    assert layer.axis_labels == ('t', 'y', 'x')
+    assert layer.data.dims == ('t', 'y', 'x', 'c')
+
+
+def test_rgb_axis_errors():
+    viewer = ViewerModel()
+    data = np.zeros((3, 10, 12))
+
+    with pytest.raises(ValueError, match='channel_axis'):
+        viewer.add_image(data, rgb_axis=0, channel_axis=0)
+    with pytest.raises(ValueError, match='rgb'):
+        viewer.add_image(data, rgb_axis=0, rgb=False)
+    with pytest.raises(ValueError, match='suitable dimensions'):
+        viewer.add_image(data, rgb_axis=1)
+    assert len(viewer.layers) == 0
 
 
 def test_forgot_multichannel_error_hint():

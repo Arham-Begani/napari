@@ -121,6 +121,7 @@ def imshow(
     projection_mode: str = ...,
     rendering: str = ...,
     rgb: bool | None = ...,
+    rgb_axis: int | None = ...,
     rotate: npt.ArrayLike | None = ...,
     scale: npt.ArrayLike | None = ...,
     shear: npt.ArrayLike | None = ...,
@@ -166,6 +167,7 @@ def imshow(
     projection_mode: str | Sequence[str] = ...,
     rendering: str | Sequence[str] = ...,
     rgb: bool | None = ...,
+    rgb_axis: int | None = ...,
     rotate: npt.ArrayLike | None = ...,
     scale: npt.ArrayLike | None = ...,
     shear: npt.ArrayLike | None = ...,
@@ -210,6 +212,7 @@ def imshow(
     projection_mode: str | Sequence[str] = 'mean',
     rendering: str | Sequence[str] = 'mip',
     rgb: bool | None = None,
+    rgb_axis: int | None = None,
     rotate: npt.ArrayLike | None = None,
     scale: npt.ArrayLike | None = None,
     shear: npt.ArrayLike | None = None,
@@ -331,6 +334,11 @@ def imshow(
         specified by user, but the last dimension of the data has length 3 or 4,
         it will be set as `True`. If `False`, the image is interpreted as a
         luminance image.
+    rgb_axis : int, optional
+        Axis of the data holding the red, green, blue (and alpha) components
+        of a single RGB(A) image, which has length 3 or 4. The axis is moved
+        to the end and ``rgb`` is set to ``True``. Cannot be combined with
+        ``channel_axis``.
     rotate : float, 3-tuple of float, n-D array or list.
         If a float, convert into a 2D rotation matrix using that value as an
         angle. If 3-tuple, convert into a 3D rotation matrix, using a yaw,
@@ -378,6 +386,7 @@ def imshow(
         channel_axis=channel_axis,
         axis_labels=axis_labels,
         rgb=rgb,
+        rgb_axis=rgb_axis,
         colormap=colormap,
         contrast_limits=contrast_limits,
         gamma=gamma,

@@ -65,7 +65,7 @@ from napari.layers.points._points_key_bindings import points_fun_to_mode
 from napari.layers.shapes._shapes_key_bindings import shapes_fun_to_mode
 from napari.layers.surface._surface_key_bindings import surface_fun_to_mode
 from napari.layers.tracks._tracks_key_bindings import tracks_fun_to_mode
-from napari.layers.utils.stack_utils import split_channels
+from napari.layers.utils.stack_utils import move_axis_last, split_channels
 from napari.layers.vectors._vectors_key_bindings import vectors_fun_to_mode
 from napari.plugins import _npe2
 from napari.plugins.utils import get_preferred_reader
@@ -1235,6 +1235,7 @@ class ViewerModel(KeymapProvider, MousemapProviderPydantic, EventedModel):
         projection_mode='mean',
         rendering='mip',
         rgb=None,
+        rgb_axis=None,
         rotate=None,
         scale=None,
         shear=None,
@@ -1354,6 +1355,11 @@ class ViewerModel(KeymapProvider, MousemapProviderPydantic, EventedModel):
             specified by user, but the last dimension of the data has length 3 or 4,
             it will be set as `True`. If `False`, the image is interpreted as a
             luminance image.
+        rgb_axis : int, optional
+            Axis of the data holding the red, green, blue (and alpha) components
+            of a single RGB(A) image, which has length 3 or 4. The axis is moved
+            to the end and ``rgb`` is set to ``True``. Cannot be combined with
+            ``channel_axis``.
         rotate : float, 3-tuple of float, n-D array or list.
             If a float, convert into a 2D rotation matrix using that value as an
             angle. If 3-tuple, convert into a 3D rotation matrix, using a yaw,
@@ -1398,6 +1404,16 @@ class ViewerModel(KeymapProvider, MousemapProviderPydantic, EventedModel):
                 colormap = [ensure_colormap(c) for c in colormap]
             else:
                 colormap = ensure_colormap(colormap)
+
+        if rgb_axis is not None:
+            if channel_axis is not None:
+                raise ValueError(
+                    "'rgb_axis' and 'channel_axis' cannot be used together."
+                )
+            if rgb is False:
+                raise ValueError("'rgb_axis' requires 'rgb' to be True.")
+            data = move_axis_last(data, rgb_axis)
+            rgb = True
 
         # doing this here for IDE/console autocompletion in add_image function.
         kwargs = {
